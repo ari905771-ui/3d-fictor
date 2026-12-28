@@ -62,7 +62,7 @@ jobs:
             if (!fs.existsSync(p)) process.exit(0);
             let xml = fs.readFileSync(p, "utf8");
             if (!xml.includes("android.permission.INTERNET")) {
-              xml = xml.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\" />\\n    <application");
+              xml = xml.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <application");
             }
             if (!xml.includes("android:hardwareAccelerated")) {
               xml = xml.replace("<application", "<application android:hardwareAccelerated=\"true\"");
