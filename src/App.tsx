@@ -640,8 +640,8 @@ export default function App() {
             type="button"
             onClick={handleUploadGlbClick}
             disabled={isLoadingModel}
-            aria-label="Upload GLB, FBX, or OBJ 3D model"
-            title="Upload GLB / FBX / OBJ"
+            aria-label="Upload OBJ, FBX, GLB, or GLTF 3D model"
+            title="Upload 3D Model: .OBJ · .FBX · .GLB · .GLTF"
             className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-md bg-[#161920] border border-[#38bdf8]/40 text-xs font-medium text-[#bae6fd] hover:text-white hover:bg-[#1e293b] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" />
