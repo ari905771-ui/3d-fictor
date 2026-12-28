@@ -21,7 +21,7 @@ export function isAndroidWebViewOrCapacitor(): boolean {
   if (w.Capacitor && typeof w.Capacitor.isNativePlatform === 'function' && w.Capacitor.isNativePlatform()) {
     return true;
   }
-  return /; wv\\)/i.test(navigator.userAgent);
+  return /; wv\)/i.test(navigator.userAgent);
 }
 
 export function triggerCrossPlatformDownload(blob: Blob, filename: string): void {
