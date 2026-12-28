@@ -1,0 +1,185 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioPreset(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'modelName',
+          'pose',
+          'animClip',
+          'animSpeed',
+          'boneOverrides',
+          'bonePosOverrides',
+          'activeAddons',
+          'lighting',
+          'keyLightAzimuth',
+          'keyLightElevation',
+          'keyLightIntensity',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'modelName',
+          'pose',
+          'animClip',
+          'animSpeed',
+          'boneOverrides',
+          'bonePosOverrides',
+          'activeAddons',
+          'lighting',
+          'keyLightAzimuth',
+          'keyLightElevation',
+          'keyLightIntensity',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 64
+        && data.modelName is string
+        && data.modelName.size() >= 1
+        && data.modelName.size() <= 80
+        && data.pose is string
+        && data.pose.size() <= 24
+        && data.pose in ['tpose', 'apose', 'idle', 'aimRifle', 'driveCar']
+        && data.animClip is string
+        && data.animClip.size() <= 24
+        && data.animClip in ['none', 'idle', 'walk', 'run', 'wave', 'aimRifle', 'driveCar']
+        && data.animSpeed is number
+        && data.animSpeed >= 0.25
+        && data.animSpeed <= 2.5
+        && data.boneOverrides is map
+        && data.boneOverrides.size() <= 40
+        && data.bonePosOverrides is map
+        && data.bonePosOverrides.size() <= 40
+        && data.activeAddons is list
+        && data.activeAddons.size() <= 6
+        && data.activeAddons.hasOnly(['rifle', 'pistol', 'sword', 'shield', 'backpack', 'steeringWheel'])
+        && (data.activeAddons.size() == 0 || data.activeAddons[0] is string)
+        && data.lighting is string
+        && data.lighting.size() <= 24
+        && data.lighting in ['studio', 'dramatic', 'neon', 'daylight']
+        && data.keyLightAzimuth is number
+        && data.keyLightAzimuth >= 0
+        && data.keyLightAzimuth <= 360
+        && data.keyLightElevation is number
+        && data.keyLightElevation >= 10
+        && data.keyLightElevation <= 85
+        && data.keyLightIntensity is number
+        && data.keyLightIntensity >= 0
+        && data.keyLightIntensity <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection validation probe (no sensitive data)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Owner-only user profile (PII isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // User-owned 3D studio presets
+    match /studioPresets/{presetId} {
+      allow get: if isSignedIn() && isValidId(presetId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(presetId)
+        && isValidStudioPreset(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(presetId)
+        && existing().ownerId == request.auth.uid
+        && isValidStudioPreset(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'modelName',
+          'pose',
+          'animClip',
+          'animSpeed',
+          'boneOverrides',
+          'bonePosOverrides',
+          'activeAddons',
+          'lighting',
+          'keyLightAzimuth',
+          'keyLightElevation',
+          'keyLightIntensity',
+          'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(presetId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

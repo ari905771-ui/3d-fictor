@@ -1,0 +1,13 @@
+{
+  "appId": "com.model3d.dll.game.com",
+  "appName": "3D Fictor APK",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#111419"
+  }
+}

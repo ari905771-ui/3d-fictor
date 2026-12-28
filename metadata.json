@@ -1,0 +1,6 @@
+{
+  "name": "FICTOR 3D Model Studio",
+  "description": "Interactive 3D character viewer and rigged FBX, GLB, and OBJ exporter for the FICTOR streetwear character model.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

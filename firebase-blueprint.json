@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing display info without exposing PII publicly.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name for the creator.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Private user email visible only to the owner.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "StudioPreset": {
+      "title": "StudioPreset",
+      "description": "Saved character pose, bone transforms, add-ons, and lighting setup.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Preset name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "modelName": {
+          "type": "string",
+          "description": "Character or uploaded model label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "pose": {
+          "type": "string",
+          "enum": ["tpose", "apose", "idle", "aimRifle", "driveCar"]
+        },
+        "animClip": {
+          "type": "string",
+          "enum": ["none", "idle", "walk", "run", "wave", "aimRifle", "driveCar"]
+        },
+        "animSpeed": {
+          "type": "number",
+          "description": "Playback speed multiplier between 0.25 and 2.5."
+        },
+        "boneOverrides": {
+          "type": "object",
+          "description": "Map of bone names to [rx, ry, rz] Euler radians."
+        },
+        "bonePosOverrides": {
+          "type": "object",
+          "description": "Map of bone names to [dx, dy, dz] local offsets."
+        },
+        "activeAddons": {
+          "type": "array",
+          "description": "Up to 6 active built-in add-on identifiers."
+        },
+        "lighting": {
+          "type": "string",
+          "enum": ["studio", "dramatic", "neon", "daylight"]
+        },
+        "keyLightAzimuth": {
+          "type": "number"
+        },
+        "keyLightElevation": {
+          "type": "number"
+        },
+        "keyLightIntensity": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "modelName",
+        "pose",
+        "animClip",
+        "animSpeed",
+        "boneOverrides",
+        "bonePosOverrides",
+        "activeAddons",
+        "lighting",
+        "keyLightAzimuth",
+        "keyLightElevation",
+        "keyLightIntensity",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document."
+    },
+    "/studioPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/StudioPreset" },
+      "description": "User-owned 3D character poses, bone edits, add-ons, and lighting presets."
+    }
+  }
+}
