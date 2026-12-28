@@ -89,6 +89,30 @@ export function isSupportedModelFilename(fileName: string): boolean {
   return /\.(glb|gltf|fbx|obj)$/i.test(fileName.trim());
 }
 
+type ModelFileFormat = 'glb' | 'gltf' | 'fbx' | 'obj';
+
+async function detectModelFormat(file: File, buffer: ArrayBuffer): Promise<ModelFileFormat> {
+  const name = file.name.trim().toLowerCase();
+  const byExtension = name.match(/\.(glb|gltf|fbx|obj)$/i)?.[1]?.toLowerCase() as ModelFileFormat | undefined;
+  if (byExtension) return byExtension;
+
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length >= 4 && bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46) {
+    return 'glb';
+  }
+  const mime = (file.type || '').toLowerCase();
+  if (mime.includes('gltf-binary')) return 'glb';
+  if (mime.includes('gltf+json')) return 'gltf';
+  if (mime.includes('fbx')) return 'fbx';
+  if (mime.includes('obj')) return 'obj';
+
+  const sample = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 8192))).trimStart();
+  if (/^(?:#.*\n\s*)*(?:mtllib|o |g |v |vn |vt |f |usemtl)\s/m.test(sample)) return 'obj';
+  if (sample.startsWith('{') && /"asset"\s*:\s*\{/.test(sample)) return 'gltf';
+  if (sample.startsWith('; FBX') || sample.includes('FBXHeaderExtension') || sample.includes('Kaydara FBX')) return 'fbx';
+  throw new Error('Format file tidak dikenali. Pilih file .OBJ, .FBX, .GLB, atau .GLTF yang asli.');
+}
+
 export function isSupportedGlbFilename(fileName: string): boolean {
   return /\.(glb|gltf)$/i.test(fileName.trim());
 }
@@ -137,13 +161,10 @@ function colorToTuple(color: THREE.Color | undefined, fallback: [number, number,
 }
 
 async function parseModelFileToGroup(file: File): Promise<THREE.Group> {
-  if (!isSupportedModelFilename(file.name)) {
-    throw new Error('Please choose a .glb, .gltf, .fbx, or .obj 3D file.');
-  }
-  const lower = file.name.trim().toLowerCase();
   const buffer = await file.arrayBuffer();
+  const format = await detectModelFormat(file, buffer);
 
-  if (lower.endsWith('.fbx')) {
+  if (format === 'fbx') {
     const loader = new FBXLoader();
     const obj = loader.parse(buffer, '');
     const g = new THREE.Group();
@@ -151,7 +172,7 @@ async function parseModelFileToGroup(file: File): Promise<THREE.Group> {
     return g;
   }
 
-  if (lower.endsWith('.obj')) {
+  if (format === 'obj') {
     const text = new TextDecoder().decode(buffer);
     const loader = new OBJLoader();
     const obj = loader.parse(text);
