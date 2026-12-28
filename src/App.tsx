@@ -567,7 +567,7 @@ export default function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".glb,.gltf,.fbx,.obj,model/gltf-binary,model/gltf+json"
+        accept="*/*"
         aria-label="Upload GLB, GLTF, FBX, or OBJ 3D model"
         className="hidden"
         onChange={(e) => {
@@ -583,7 +583,7 @@ export default function App() {
       <input
         ref={addonInputRef}
         type="file"
-        accept=".glb,.gltf,.fbx,.obj,model/gltf-binary,model/gltf+json"
+        accept="*/*"
         aria-label="Upload custom 3D add-on prop"
         className="hidden"
         onChange={(e) => {
