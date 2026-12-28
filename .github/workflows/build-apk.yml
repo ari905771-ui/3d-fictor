@@ -166,8 +166,8 @@ jobs:
           const activityPath = files[0];
           let activity = fs.readFileSync(activityPath, 'utf8');
           if (!activity.includes('AssetDownloadPlugin.class')) {
-            activity = activity.replace(/(package [^;]+;)/, '$1\\n\\nimport ' + packageName + '.AssetDownloadPlugin;');
-            activity = activity.replace(/super\\.onCreate\\(savedInstanceState\\);/, 'registerPlugin(AssetDownloadPlugin.class);\\n        super.onCreate(savedInstanceState);');
+            activity = activity.replace(/(package [^;]+;)/, '$1\n\nimport ' + packageName + '.AssetDownloadPlugin;');
+            activity = activity.replace(/super\.onCreate\(savedInstanceState\);/, 'registerPlugin(AssetDownloadPlugin.class);\n        super.onCreate(savedInstanceState);');
           }
           fs.writeFileSync(activityPath, activity);
           NODE
