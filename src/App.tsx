@@ -10,6 +10,7 @@ import {
 } from './components/CharacterViewport';
 import { ControlDock, DockTabId, ExportFormatId } from './components/ControlDock';
 import { ReferenceOverlay } from './components/ReferenceOverlay';
+import { VirtualMouse } from './components/VirtualMouse';
 import {
   CameraPresetId,
   FbxUnitScale,
@@ -850,6 +851,7 @@ export default function App() {
         canInstallPwa={isInstallable && !isInstalled}
         onInstallPwa={() => void handleInstallPwa()}
       />
+      <VirtualMouse />
     </div>
   );
 }
