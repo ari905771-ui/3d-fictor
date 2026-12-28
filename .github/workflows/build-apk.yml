@@ -69,6 +69,109 @@ jobs:
             fs.writeFileSync(p, xml, "utf8");
           '
 
+
+      - name: Add native Android 3D asset downloader
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const root = 'android/app/src/main';
+          const manifestPath = path.join(root, 'AndroidManifest.xml');
+          let manifest = fs.readFileSync(manifestPath, 'utf8');
+          const packageName = manifest.match(/package="([^"]+)"/)?.[1] || 'com.model3d.dll.game.com';
+          const javaRoot = path.join(root, 'java', ...packageName.split('.'));
+          fs.mkdirSync(javaRoot, { recursive: true });
+          const plugin = `package ${packageName};
+
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+
+          @CapacitorPlugin(name = "AssetDownload")
+          public class AssetDownloadPlugin extends Plugin {
+            @PluginMethod
+            public void saveBase64(PluginCall call) {
+              String filename = call.getString("filename");
+              String base64 = call.getString("base64");
+              String mime = call.getString("mimeType", "application/octet-stream");
+              if (filename == null || filename.trim().isEmpty() || base64 == null) {
+                call.reject("Nama file atau data unduhan kosong");
+                return;
+              }
+              filename = new File(filename).getName();
+              try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                Context context = getContext();
+                Uri savedUri;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                  ContentValues values = new ContentValues();
+                  values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+                  values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                  values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/3d fictor");
+                  values.put(MediaStore.Downloads.IS_PENDING, 1);
+                  Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                  savedUri = context.getContentResolver().insert(collection, values);
+                  if (savedUri == null) throw new IllegalStateException("Tidak bisa membuat file di folder Download");
+                  try (OutputStream output = context.getContentResolver().openOutputStream(savedUri)) {
+                    if (output == null) throw new IllegalStateException("Tidak bisa menulis file");
+                    output.write(data);
+                    output.flush();
+                  }
+                  ContentValues done = new ContentValues();
+                  done.put(MediaStore.Downloads.IS_PENDING, 0);
+                  context.getContentResolver().update(savedUri, done, null, null);
+                } else {
+                  File dir = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "3d fictor");
+                  if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Tidak bisa membuat folder unduhan");
+                  File target = new File(dir, filename);
+                  try (FileOutputStream output = new FileOutputStream(target)) {
+                    output.write(data);
+                    output.flush();
+                  }
+                  savedUri = Uri.fromFile(target);
+                }
+                JSObject result = new JSObject();
+                result.put("uri", savedUri.toString());
+                result.put("filename", filename);
+                result.put("bytes", data.length);
+                call.resolve(result);
+              } catch (Exception error) {
+                call.reject("Gagal menyimpan aset 3D: " + error.getMessage(), error);
+              }
+            }
+          }`;
+          fs.writeFileSync(path.join(javaRoot, 'AssetDownloadPlugin.java'), plugin);
+          const files = [];
+          function walk(dir) {
+            for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, item.name);
+              if (item.isDirectory()) walk(full);
+              else if (item.name === 'MainActivity.java') files.push(full);
+            }
+          }
+          walk(path.join(root, 'java'));
+          if (!files.length) throw new Error('MainActivity.java tidak ditemukan');
+          const activityPath = files[0];
+          let activity = fs.readFileSync(activityPath, 'utf8');
+          if (!activity.includes('AssetDownloadPlugin.class')) {
+            activity = activity.replace(/(package [^;]+;)/, '$1\\n\\nimport ' + packageName + '.AssetDownloadPlugin;');
+            activity = activity.replace(/super\\.onCreate\\(savedInstanceState\\);/, 'registerPlugin(AssetDownloadPlugin.class);\\n        super.onCreate(savedInstanceState);');
+          }
+          fs.writeFileSync(activityPath, activity);
+          NODE
+
       - name: Build Debug APK
         run: |
           cd android
